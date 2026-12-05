@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Driftstatus – Vid Sidlinjen</title>
+<meta name="description" content="Fungerar Vid Sidlinjen just nu? Driftstatus, störningar och planerat underhåll.">
+<style>
+  :root {
+    --bg: #faf7f5; --kort: #ffffff; --text: #1c1214; --dampad: #6b5d60; --linje: #e9e1de;
+    --ok: #17703c; --ok-bg: #e6f4ec; --gul: #8f5300; --gul-bg: #fdf1dc; --rod: #b3261e; --rod-bg: #fbe7e5;
+    --ingen: #e4dcd9; --accent: #c8102e;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .ram { max-width: 44rem; margin: 0 auto; padding: max(1.5rem, env(safe-area-inset-top)) 1rem max(2rem, env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .marke { font-weight: 800; letter-spacing: .22em; text-transform: uppercase; font-size: .8rem; color: var(--accent); }
+  h1 { font-size: 1.6rem; line-height: 1.2; margin: .15rem 0 0; }
+  .uppdaterad { color: var(--dampad); font-size: .85rem; }
+
+  .samlat { display: flex; align-items: center; gap: .75rem; border-radius: 1.25rem; padding: 1rem 1.25rem; margin-bottom: 1.5rem; font-weight: 700; font-size: 1.1rem; }
+  .samlat.ok { background: var(--ok-bg); color: var(--ok); }
+  .samlat.delvis { background: var(--gul-bg); color: var(--gul); }
+  .samlat.storning { background: var(--rod-bg); color: var(--rod); }
+  .samlat .ikon { font-size: 1.4rem; line-height: 1; }
+
+  section { margin-bottom: 1.75rem; }
+  h2 { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--dampad); margin: 0 0 .5rem; }
+  .kort { background: var(--kort); border: 1px solid var(--linje); border-radius: 1.25rem; }
+  .del { padding: 1rem 1.25rem; }
+  .del + .del { border-top: 1px solid var(--linje); }
+  .delrad { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+  .delnamn { font-weight: 700; }
+  .lage { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; font-size: .9rem; }
+  .lage.ok { color: var(--ok); } .lage.langsam { color: var(--gul); } .lage.fel { color: var(--rod); }
+  .staplar { display: flex; gap: 2px; height: 2rem; margin-top: .65rem; }
+  .stapel { flex: 1 1 0; min-width: 0; border-radius: 2px; background: var(--ingen); position: relative; }
+  .stapel.ok { background: var(--ok); } .stapel.delvis { background: var(--gul); } .stapel.storning { background: var(--rod); }
+  .stapel:hover, .stapel:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+  .skala { display: flex; justify-content: space-between; color: var(--dampad); font-size: .75rem; margin-top: .35rem; }
+  @media (max-width: 480px) { .staplar .stapel:nth-child(-n+60) { display: none; } .skala .langt { display: none; } .skala .kort-tid { display: inline; } }
+  .skala .kort-tid { display: none; }
+  .tips { position: fixed; z-index: 10; pointer-events: none; background: var(--text); color: var(--bg); font-size: .8rem; padding: .35rem .55rem; border-radius: .5rem; white-space: nowrap; }
+
+  .meddelande { padding: 1rem 1.25rem; }
+  .meddelande + .meddelande { border-top: 1px solid var(--linje); }
+  .meddelande h3 { margin: 0 0 .15rem; font-size: 1rem; }
+  .meddelande .nar { color: var(--dampad); font-size: .85rem; margin: 0 0 .35rem; }
+  .meddelande p { margin: 0; }
+  .tom { color: var(--dampad); padding: 1rem 1.25rem; margin: 0; }
+  footer { color: var(--dampad); font-size: .85rem; border-top: 1px solid var(--linje); padding-top: 1rem; }
+  footer a { color: inherit; }
+  .fel-hamta { background: var(--gul-bg); color: var(--gul); border-radius: 1rem; padding: .75rem 1rem; }
+</style>
+</head>
+<body>
+<div class="ram">
+  <header>
+    <div>
+      <div class="marke">Vid Sidlinjen</div>
+      <h1>Driftstatus</h1>
+    </div>
+    <div class="uppdaterad" id="uppdaterad" aria-live="polite"></div>
+  </header>
+
+  <div id="samlat" class="samlat" role="status"><span class="ikon" aria-hidden="true">…</span><span>Hämtar status…</span></div>
+
+  <section aria-labelledby="pagaende-rubrik" id="pagaende" hidden>
+    <h2 id="pagaende-rubrik">Pågående störning</h2>
+    <div class="kort" id="pagaende-lista"></div>
+  </section>
+
+  <section aria-labelledby="delar-rubrik">
+    <h2 id="delar-rubrik">Delar av appen · senaste 90 dagarna</h2>
+    <div class="kort" id="delar"></div>
+  </section>
+
+  <section aria-labelledby="underhall-rubrik">
+    <h2 id="underhall-rubrik">Planerat underhåll</h2>
+    <div class="kort" id="underhall"></div>
+  </section>
+
+  <section aria-labelledby="tidigare-rubrik">
+    <h2 id="tidigare-rubrik">Tidigare störningar</h2>
+    <div class="kort" id="tidigare"></div>
+  </section>
+
+  <footer>
+    Sidan kontrolleras varje minut. Klockan i körläget fortsätter att gå i telefonen även om nätet eller servern skulle försvinna.
+    Frågor? Skriv till <a href="mailto:admin@vidsidlinjen.se">admin@vidsidlinjen.se</a>.
+  </footer>
+</div>
+<div class="tips" id="tips" hidden></div>
+
+<script>
+const LAGE_NU = { ok: ['✓', 'Fungerar'], langsam: ['!', 'Långsam'], fel: ['✕', 'Störning'] }
+const LAGE_DAG = { ok: 'Fungerade hela dagen', delvis: 'Delvis störning', storning: 'Störning', ingen: 'Ingen mätning' }
+const tid = (iso) => new Date(iso).toLocaleString('sv-SE', { dateStyle: 'medium', timeStyle: 'short' })
+const dag = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
+
+function meddelanden(rot, lista, tomText) {
+  rot.replaceChildren()
+  if (!lista.length) return rot.append(el('p', 'tom', tomText))
+  for (const m of lista) {
+    const d = el('div', 'meddelande')
+    d.append(el('h3', '', m.titel))
+    d.append(el('p', 'nar', m.slut ? `${tid(m.start)} – ${tid(m.slut)}` : `Sedan ${tid(m.start)}`))
+    if (m.text) d.append(el('p', '', m.text))
+    rot.append(d)
+  }
+}
+
+function visa(s) {
+  document.getElementById('uppdaterad').textContent = `Uppdaterad ${tid(s.uppdaterad)}`
+  const fel = s.delar.filter((d) => d.nu === 'fel').length
+  const langsam = s.delar.filter((d) => d.nu === 'langsam').length
+  const samlat = document.getElementById('samlat')
+  const [klass, ikon, text] = fel ? ['storning', '✕', fel === s.delar.length ? 'Vid Sidlinjen har en störning' : 'Delar av Vid Sidlinjen har en störning']
+    : langsam ? ['delvis', '!', 'Vid Sidlinjen fungerar men är långsam just nu'] : ['ok', '✓', 'Allt fungerar']
+  samlat.className = `samlat ${klass}`
+  samlat.replaceChildren(Object.assign(el('span', 'ikon', ikon), { ariaHidden: 'true' }), el('span', '', text))
+
+  const rot = document.getElementById('delar')
+  rot.replaceChildren()
+  for (const d of s.delar) {
+    const kort = el('div', 'del')
+    const rad = el('div', 'delrad')
+    rad.append(el('span', 'delnamn', d.namn))
+    const [i, t] = LAGE_NU[d.nu]
+    const lage = el('span', `lage ${d.nu}`)
+    lage.append(Object.assign(el('span', '', i), { ariaHidden: 'true' }), el('span', '', t))
+    rad.append(lage)
+    kort.append(rad)
+    const staplar = el('div', 'staplar')
+    staplar.setAttribute('role', 'list')
+    staplar.setAttribute('aria-label', `${d.namn}, de senaste 90 dagarna`)
+    for (const h of d.historik) {
+      const b = el('div', `stapel ${h.lage}`)
+      b.setAttribute('role', 'listitem')
+      b.tabIndex = 0
+      const etikett = `${dag(h.dag)}: ${LAGE_DAG[h.lage]}${h.tillganglig !== undefined && h.lage !== 'ok' ? ` (${String(h.tillganglig).replace('.', ',')} %)` : ''}`
+      b.setAttribute('aria-label', etikett)
+      b.dataset.tips = etikett
+      staplar.append(b)
+    }
+    kort.append(staplar)
+    const skala = el('div', 'skala')
+    const vanster = el('span')
+    vanster.append(el('span', 'langt', '90 dagar sedan'), el('span', 'kort-tid', '30 dagar sedan'))
+    skala.append(vanster)
+    skala.append(el('span', '', d.tillganglig_90 !== null ? `${String(d.tillganglig_90).replace('.', ',')} % tillgänglig` : ''))
+    skala.append(el('span', '', 'I dag'))
+    kort.append(skala)
+    rot.append(kort)
+  }
+
+  const pagaende = (s.storningar || []).filter((m) => !m.slut)
+  document.getElementById('pagaende').hidden = !pagaende.length
+  meddelanden(document.getElementById('pagaende-lista'), pagaende, '')
+  const kommande = (s.underhall || []).filter((m) => !m.slut || new Date(m.slut) > new Date())
+  meddelanden(document.getElementById('underhall'), kommande, 'Inget planerat underhåll.')
+  meddelanden(document.getElementById('tidigare'), (s.storningar || []).filter((m) => m.slut).slice(0, 10), 'Inga störningar de senaste 90 dagarna.')
+}
+
+async function hamta() {
+  try {
+    const r = await fetch(`status.json?t=${Date.now()}`, { cache: 'no-store' })
+    if (!r.ok) throw new Error(r.status)
+    visa(await r.json())
+  } catch {
+    const s = document.getElementById('samlat')
+    s.className = 'samlat delvis'
+    s.replaceChildren(el('span', 'ikon', '!'), el('span', '', 'Kunde inte hämta statusen just nu. Försök igen om en stund.'))
+  }
+}
+
+// Tips vid hovring/fokus på en dagsstapel
+const tips = document.getElementById('tips')
+const visaTips = (e) => {
+  const b = e.target.closest('.stapel')
+  if (!b) return (tips.hidden = true)
+  tips.textContent = b.dataset.tips
+  tips.hidden = false
+  const r = b.getBoundingClientRect()
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - tips.offsetWidth / 2), innerWidth - tips.offsetWidth - 8)
+  tips.style.left = `${x}px`
+  tips.style.top = `${r.top - tips.offsetHeight - 8}px`
+}
+document.addEventListener('pointerover', visaTips)
+document.addEventListener('focusin', visaTips)
+document.addEventListener('pointerout', (e) => e.target.closest('.stapel') && (tips.hidden = true))
+document.addEventListener('focusout', () => (tips.hidden = true))
+
+hamta()
+setInterval(hamta, 60_000)
+</script>
+</body>
+</html>
