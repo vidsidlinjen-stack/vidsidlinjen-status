@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
       - name: Kontrollera appen
         env:
-          STATUS_BAS: ${{ vars.STATUS_BAS || 'https://sidlinjen-staging-app.onrender.com' }}
+          STATUS_BAS: ${{ vars.STATUS_BAS }}
         run: python kontroll.py
       - name: Spara mätningen
         run: |
