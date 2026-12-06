@@ -22,6 +22,8 @@ DELAR = [
     ("appen", "Appen", [("/", {200}, False), ("/api/health", {200}, True)]),
     ("inloggning", "Inloggning", [("/api/auth/jag", {200}, True)]),
     ("delade", "Delade pass", [("/api/delat/statuskontroll-finns-inte", {404}, True)]),
+    # PO 6 dec: föräldrarnas sidor – påhittad länk ska ge «finns inte» (404) som JSON
+    ("foraldrar", "Föräldravyn och helgvyn", [("/api/v/statuskontroll-finns-inte", {404}, True), ("/api/h/statuskontroll-finns-inte", {404}, True)]),
 ]
 
 _ctx = ssl.create_default_context()
